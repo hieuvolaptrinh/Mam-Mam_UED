@@ -10,10 +10,12 @@ import { personalFoods, personalSelector } from '@/lib/personal-pool';
 import { CaseAudio } from '@/lib/case-audio';
 import { flushSync } from 'react-dom';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, AudioLines, Volume2, VolumeX, Sparkles, Utensils, Leaf, Mail, Phone, Users } from 'lucide-react';
+import { ArrowUpRight, AudioLines, Volume2, VolumeX, Sparkles, Utensils, Leaf, Mail, Phone, Users, Box, Truck, Cat, ScrollText, PiggyBank, Search } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
+import { FOOD_CATEGORIES, ORACLE_CHARMS, THEME_IDS, THEMES, matchesCategories, parseTheme, type FoodCategory, type ThemeId } from '@/lib/themes';
+import { ThemeStage } from '@/components/theme-stage';
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
 
@@ -48,29 +50,48 @@ function MysteryArt({language}:{language:Language}){return <div className="myste
  </svg>
  <div className="mystery-sheen"/>
 </div>}
-const Card=memo(function Card({food,language,small=false,slot}:{food:Food;language:Language;small?:boolean;slot?:number}){const mystery=!small&&food.rarity===4,t=copy[language];return <div className={`food-card ${small?'small':''} ${mystery?'mystery-card':''}`} data-slot-id={slot} data-food-id={food.image} style={{'--rarity':colors[food.rarity],...(slot===undefined?{}:{position:'absolute',left:slot*254})} as React.CSSProperties}><span className="tier">{t.tiers[food.rarity]}</span>{mystery?<MysteryArt language={language}/>:<FoodImage food={food} language={language}/>}<div className="card-copy"><strong>{mystery?t.mystery:foodName(food,language)}</strong><span>{small?priceLabel(food.price,language,true):foodSubtitle(food,language)}</span></div></div>});
+const Card=memo(function Card({food,language,small=false,slot,onClick}:{food:Food;language:Language;small?:boolean;slot?:number;onClick?:()=>void}){const mystery=!small&&food.rarity===4,t=copy[language];const cls=`food-card ${small?'small':''} ${mystery?'mystery-card':''} ${onClick?'is-clickable':''}`;const style={'--rarity':colors[food.rarity],...(slot===undefined?{}:{position:'absolute',left:slot*254})} as React.CSSProperties;const body=<><span className="tier">{t.tiers[food.rarity]}</span>{mystery?<MysteryArt language={language}/>:<FoodImage food={food} language={language}/>}<div className="card-copy"><strong>{mystery?t.mystery:foodName(food,language)}</strong><span>{small?priceLabel(food.price,language,true):foodSubtitle(food,language)}</span></div></>;return onClick?<button type="button" className={cls} data-slot-id={slot} data-food-id={food.image} style={style} onClick={onClick}>{body}</button>:<div className={cls} data-slot-id={slot} data-food-id={food.image} style={style}>{body}</div>});
+
+const THEME_ICONS: Record<ThemeId, typeof Box> = {
+  supply: Box,
+  'tram-van-vi': Truck,
+  'hoi-meo': Cat,
+  'que-trua': ScrollText,
+  'khui-vi': PiggyBank,
+  'duyen-vi': Sparkles,
+};
 
 export default function Home(){
  const {count:localSpins,enabled:counterEnabled,recordSpin}=useLocalSpinCount();
  const [language,setLanguage]=useState<Language>('vi');
+ const [theme,setTheme]=useState<ThemeId>('supply');
+ const [categories,setCategories]=useState<FoodCategory[]>([]);
+ const [inventoryQuery,setInventoryQuery]=useState('');
+ const [stageTrigger,setStageTrigger]=useState(0);
+ const [stageAction,setStageAction]=useState<{label:string;disabled:boolean}|null>(null);
+ const [oracleNote,setOracleNote]=useState<(typeof ORACLE_CHARMS)[number]|null>(null);
  const preferences=usePreferences();
  const [budget,setBudget]=useState('50'),[custom,setCustom]=useState('50'),[veg,setVeg]=useState(false),[sound,setSound]=useState(true),[spinning,setSpinning]=useState(false),[result,setResult]=useState<Food|null>(null),[revealed,setRevealed]=useState(false);
  const [reel,setReel]=useState(()=>foods.slice(0,12).map((food,id)=>({food,id}))),[moving,setMoving]=useState(false);
  const busy=useRef(false),viewport=useRef<HTMLDivElement>(null);
  useEffect(()=>{let selected:Language='vi';try{const saved=readCookie<string>('language');selected=saved==='en'||saved==='vi'?saved:'vi'}catch{}setLanguage(selected);document.documentElement.lang=selected;document.title=selected==='en'?'What should I eat for lunch? · Măm Măm UED':'Trưa nay ăn gì? · Măm Măm UED'},[]);
+ useEffect(()=>{const fromUrl=parseTheme(new URLSearchParams(window.location.search).get('theme'));const fromCookie=parseTheme(readCookie<string>('theme'));const initial=fromUrl??fromCookie??'supply';setTheme(initial);document.documentElement.dataset.theme=initial},[]);
+ const changeTheme=(next:ThemeId)=>{if(spinning||next===theme)return;setTheme(next);setOracleNote(null);document.documentElement.dataset.theme=next;try{writeCookie('theme',next)}catch{}try{const url=new URL(window.location.href);url.searchParams.set('theme',next);window.history.replaceState(null,'',url.pathname+url.search+url.hash)}catch{}};
  const changeLanguage=(next:Language)=>{setLanguage(next);document.documentElement.lang=next;document.title=next==='en'?'What should I eat for lunch? · Măm Măm UED':'Trưa nay ăn gì? · Măm Măm UED';try{writeCookie('language',next)}catch{}};
 
  const [preferencesReady,setPreferencesReady]=useState(false);
  const [cookieError,setCookieError]=useState('');
- useEffect(()=>{const saved=readCookie<Record<string,unknown>>('settings');if(saved&&typeof saved==='object'){if(typeof saved.budget==='string'&&['35','50','75','100','150','custom'].includes(saved.budget))setBudget(saved.budget);if(typeof saved.custom==='string'&&Number(saved.custom)>=30&&Number(saved.custom)<=180)setCustom(saved.custom);if(typeof saved.veg==='boolean')setVeg(saved.veg);if(typeof saved.sound==='boolean')setSound(saved.sound)}setPreferencesReady(true)},[]);
+ useEffect(()=>{const saved=readCookie<Record<string,unknown>>('settings');if(saved&&typeof saved==='object'){if(typeof saved.budget==='string'&&['35','50','75','100','150','unlimited','custom'].includes(saved.budget))setBudget(saved.budget);if(typeof saved.custom==='string'&&Number(saved.custom)>=30&&Number(saved.custom)<=180)setCustom(saved.custom);if(typeof saved.veg==='boolean')setVeg(saved.veg);if(typeof saved.sound==='boolean')setSound(saved.sound)}setPreferencesReady(true)},[]);
  useEffect(()=>{if(preferencesReady){try{writeCookie('settings',{budget,custom,veg,sound});setCookieError('')}catch{setCookieError(language==='vi'?'Không thể lưu cookie. Lựa chọn chỉ giữ trong lần mở trang này.':'Cookies unavailable. Preferences last only for this visit.')}}},[preferencesReady,budget,custom,veg,sound,language]);
+ const isUnlimited=budget==='unlimited';
  const target=budget==='custom'?Number(custom):Number(budget);
- const validTarget=Number.isInteger(target)&&target>=30&&target<=180;
+ const validTarget=isUnlimited||(Number.isInteger(target)&&target>=30&&target<=180);
  const population=useMemo(()=>personalFoods(preferences.profile),[preferences.profile]);
  useEffect(()=>{const last=readCookie<{name?:unknown;price?:unknown;veg?:unknown}>('last-choice');if(last&&typeof last==='object'){const match=population.find(f=>f.name===last.name&&f.price===last.price&&!!f.veg===last.veg);if(match)setResult(match)}},[population]);
- const eligible=useMemo(()=>population.filter(f=>!veg||f.veg),[population,veg]);
- const lunchSelector=useMemo(()=>personalSelector(eligible,validTarget?target:50),[eligible,target,validTarget]);
- const filteredMean=lunchSelector?.expectedPrice??0;
+ const eligible=useMemo(()=>population.filter(f=>(!veg||f.veg)&&matchesCategories(f,categories)),[population,veg,categories]);
+ const lunchSelector=useMemo(()=>personalSelector(eligible,isUnlimited||!validTarget?50:target),[eligible,isUnlimited,target,validTarget]);
+ const filteredMean=useMemo(()=>{if(!eligible.length)return 0;if(isUnlimited)return eligible.reduce((s,f)=>s+f.price,0)/eligible.length;return lunchSelector?.expectedPrice??0},[eligible,isUnlimited,lunchSelector]);
+ const pickFood=useCallback((exclude:Food[]=[])=>{if(!eligible.length)return null;const pool=exclude.length?eligible.filter(f=>!exclude.includes(f)):eligible;const src=pool.length?pool:eligible;if(isUnlimited||!lunchSelector)return src[Math.floor(Math.random()*src.length)];try{return lunchSelector.choose(src)}catch{return src[Math.floor(Math.random()*src.length)]}},[eligible,isUnlimited,lunchSelector]);
 
  const audio=useRef<CaseAudio|null>(null);
  useEffect(()=>{
@@ -81,7 +102,12 @@ export default function Home(){
  },[]);
  const [visibleStart,setVisibleStart]=useState(0);
  const t=copy[language];
- const inventoryCards=useMemo(()=>[...eligible].sort((a,b)=>a.rarity-b.rarity||a.price-b.price||foodName(a,language).localeCompare(foodName(b,language),language)).map(f=><Card food={f} language={language} small key={f.customId??f.image}/>),[eligible,language]);
+ const activeTheme=THEMES[theme];
+ const filteredInventory=useMemo(()=>{const q=inventoryQuery.trim().toLocaleLowerCase(language);return eligible.filter(f=>!q||foodName(f,language).toLocaleLowerCase(language).includes(q)||foodSubtitle(f,language).toLocaleLowerCase(language).includes(q))},[eligible,inventoryQuery,language]);
+ const inventoryCards=useMemo(()=>[...filteredInventory].sort((a,b)=>a.rarity-b.rarity||a.price-b.price||foodName(a,language).localeCompare(foodName(b,language),language)).map(f=><Card food={f} language={language} small key={f.customId??f.image} onClick={()=>{setOracleNote(null);setResult(f);setRevealed(true)}}/>),[filteredInventory,language]);
+ const renderFoodArt=useCallback((food:Food)=><FoodImage food={food} language={language}/>,[language]);
+ const handleStageComplete=useCallback((winner:Food,opts?:{openDialog?:boolean;charm?:(typeof ORACLE_CHARMS)[number]})=>{recordSpin(winner);setResult(winner);setOracleNote(opts?.charm??null);if(opts?.openDialog!==false)setRevealed(true)},[recordSpin]);
+ const toggleCategory=(cat:FoodCategory)=>setCategories(prev=>prev.includes(cat)?prev.filter(c=>c!==cat):[...prev,cat]);
 
  const track=useRef<HTMLDivElement>(null);
  const position=useRef(-400);
@@ -90,10 +116,13 @@ export default function Home(){
  useEffect(()=>{if(spinning||!eligible.length||!lunchSelector)return;setReel(current=>current.map(item=>({...item,food:eligible.find(f=>(f.customId??f.image)===(item.food.customId??item.food.image))??lunchSelector.choose(eligible)})))},[eligible,lunchSelector,spinning]);
  useEffect(()=>()=>{cancelAnimationFrame(frame.current)},[]);
  function open(){
-  if(busy.current||!validTarget||!eligible.length||!lunchSelector||!track.current||!viewport.current)return;
+  if(theme!=='supply'){if(stageAction?!stageAction.disabled:!spinning&&validTarget&&eligible.length)setStageTrigger(c=>c+1);return}
+  if(busy.current||!validTarget||!eligible.length||!track.current||!viewport.current)return;
   audio.current?.unlock();
+  const winner=pickFood();
+  if(!winner)return;
   busy.current=true;
-  const winner=lunchSelector.choose(eligible);
+  setOracleNote(null);
 
   const step=254,tileWidth=240,width=viewport.current.clientWidth;
   const start=position.current;
@@ -109,8 +138,7 @@ export default function Home(){
   const last=Math.max(...items.map(item=>item.id));
   const recent:Food[]=[];
   for(let id=last+1;id<=target+4;id++){
-   const alternatives=eligible.filter(food=>!recent.includes(food)&&(lunchSelector.probabilities.get(food)??0)>0);
-   const food=id===target?winner:lunchSelector.choose(alternatives.length?alternatives:eligible);
+   const food=id===target?winner:(pickFood(recent)??winner);
    items.push({id,food});recent.push(food);if(recent.length>8)recent.shift();
   }
   flushSync(()=>{setReel(items);setSpinning(true);setMoving(true);setResult(null)});
@@ -134,7 +162,7 @@ export default function Home(){
    if(progress<1){frame.current=requestAnimationFrame(animate);return}
    recordSpin(winner);
    busy.current=false;setSpinning(false);setMoving(false);setResult(winner);setRevealed(true);
-   audio.current?.play((['item_reveal3_rare','item_reveal4_mythical','item_reveal5_legendary','item_reveal6_ancient','item_reveal6_ancient'] as const)[winner.rarity]);
+   audio.current?.play((['item_reveal3_rare','item_reveal4_mythical','item_reveal5_legendary','item_reveal6_ancient','item_reveal_orange'] as const)[winner.rarity]);
   };
   frame.current=requestAnimationFrame(animate);
  }
@@ -146,16 +174,24 @@ export default function Home(){
    <img className="brand-logo" src={`${basePath}/brand/logo.png`} width={178} height={60} alt="Măm Măm UED" fetchPriority="high"/>
   </picture>
  </a><div className="header-actions"><PreferencesPanel preferences={preferences} language={language} disabled={spinning}/><button className="language-button" onClick={()=>changeLanguage(language==='vi'?'en':'vi')} aria-label={t.language}>{language==='vi'?'EN':'VI'}</button><button className="sound-button" onClick={()=>{audio.current?.setMuted(sound);setSound(!sound)}} aria-label={sound?t.turnSoundOff:t.turnSoundOn}>{sound?<Volume2 size={18}/>:<VolumeX size={18}/>}<span>{sound?t.soundOn:t.soundOff}</span></button></div></header>
- <main><>{cookieError&&<p role="status" className="preferences-message">{cookieError}</p>}<div className="intro"><h1>{t.title}</h1></div>
- {!eligible.length&&<p className="preferences-message">{language==='vi'?'Pool không có món phù hợp. Tắt bộ lọc chay hoặc thêm món.':'No matching dishes. Turn off the vegetarian filter or add dishes.'}</p>}
- {counterEnabled&&<p className="local-counter" title={language==='vi'?'Lượt mở trên trình duyệt này, lưu bằng cookie':'Spins on this browser, stored in cookies'}>{language==='vi'?'Bạn đã mở':'You have opened'} <strong>{localSpins===null?'—':new Intl.NumberFormat(language==='vi'?'vi-VN':'en-US').format(localSpins)}</strong> {language==='vi'?'hòm trên trình duyệt này':'cases on this browser'}</p>}
+ <main><>{cookieError&&<p role="status" className="preferences-message">{cookieError}</p>}
+ <nav className="theme-bar" aria-label={language==='vi'?'Chọn giao diện & kiểu chọn món':'Choose theme & picking mode'}>
+  {THEME_IDS.map(id=>{const Icon=THEME_ICONS[id];return <button key={id} type="button" className={`theme-pill ${theme===id?'is-active':''}`} aria-pressed={theme===id} disabled={spinning} onClick={()=>changeTheme(id)}><Icon size={16} aria-hidden="true"/><span>{THEMES[id].label[language]}</span></button>})}
+ </nav>
+ <div className="intro"><h1>{activeTheme.title[language]}</h1><p className="intro-sub">{activeTheme.subtitle[language]}</p></div>
+ {!eligible.length&&<p className="preferences-message">{language==='vi'?'Pool không có món phù hợp. Tắt bớt bộ lọc hoặc thêm món.':'No matching dishes. Remove a filter or add dishes.'}</p>}
+ {counterEnabled&&<p className="local-counter" title={language==='vi'?'Lượt mở trên trình duyệt này, lưu bằng cookie':'Spins on this browser, stored in cookies'}>{language==='vi'?'Bạn đã mở':'You have opened'} <strong>{localSpins===null?'—':new Intl.NumberFormat(language==='vi'?'vi-VN':'en-US').format(localSpins)}</strong> {language==='vi'?'lượt trên trình duyệt này':'rolls on this browser'}</p>}
  {result&&!spinning&&<p className="local-counter">{language==='vi'?'Lựa chọn gần nhất: ':'Last choice: '}<strong>{foodName(result,language)}</strong></p>}
- <section className="case-panel" aria-label={t.caseLabel}>
- <div className={`reel-window ${moving?'is-spinning':''} `} ref={viewport}><div className="selector-line"/><div className="reel-track" ref={attachTrack}>{reel.filter(({id})=>id>=visibleStart&&id<visibleStart+12).map(({food,id})=><Card key={id} food={food} language={language} slot={id}/>)}</div><div className="reel-fade left"/><div className="reel-fade right"/></div></section>
- <div className="control-bar"><div className="filters"><div className="budget"><label id="budget-label">{t.spend}</label><Select value={budget} onValueChange={v=>setBudget(v??'50')} disabled={spinning}><SelectTrigger aria-labelledby="budget-label"><SelectValue>{budget==='custom'?t.custom:priceLabel(budget,language)}</SelectValue></SelectTrigger><SelectContent>{['35','50','75','100','150'].map(v=><SelectItem key={v} value={v}>{priceLabel(v,language)}</SelectItem>)}<SelectItem value="custom">{t.custom}</SelectItem></SelectContent></Select>{budget==='custom'&&<div className="custom-spend"><input aria-label={t.customSpend} aria-invalid={!validTarget} type="number" inputMode="numeric" min="30" max="180" step="1" value={custom} disabled={spinning} onChange={e=>setCustom(e.target.value)}/><span>{t.thousandPerMeal}</span></div>}{!validTarget&&<small className="spend-note" role="alert">{t.spendError}</small>}{validTarget&&eligible.length>0&&(veg||Math.abs(filteredMean-target)>.5)&&<small className="spend-note">{t.vegetarianPool} {priceLabel(Math.round(filteredMean),language,true)} / {language==='vi'?'bữa':'meal'}</small>}</div><label className="veg"><Switch checked={veg} onCheckedChange={setVeg} disabled={spinning} aria-label={t.vegetarianOnly}/><span><Leaf size={15}/> {t.vegetarian}</span></label></div><div className="open-wrap"><button className="open-button" disabled={spinning||!validTarget||!eligible.length} onClick={open}>{spinning?<AudioLines size={22}/>:<Sparkles size={21}/>} {spinning?t.opening:result?t.openAgain:t.open} <span>↗</span></button></div></div>
- <Dialog open={revealed} onOpenChange={setRevealed}><DialogContent className="winner-dialog" showCloseButton={false}>{result&&<><span className="winner-label">{t.newItem}</span><DialogTitle className="winner-title">{foodName(result,language)}</DialogTitle><DialogDescription className="winner-description">{t.referencePrice} · {priceLabel(result.price,language,true)} {t.perPerson}</DialogDescription><div className="winner-art" style={{'--rarity':colors[result.rarity]} as React.CSSProperties}><FoodImage food={result} language={language}/></div><div className="winner-actions"><a className="find-button" href={`https://www.google.com/maps/search/${encodeURIComponent(result.name+' '+t.nearby)}`} target="_blank" rel="noreferrer">{t.find} <ArrowUpRight size={16}/></a><a className="grabfood-button" href={`https://food.grab.com/vn/vi/restaurants?${new URLSearchParams({search:result.name,'support-deeplink':'true',searchParameter:result.name})}`} target="_blank" rel="noreferrer" aria-label={language==='vi'?`Đặt ${result.name} qua GrabFood`:`Find ${foodName(result,language)} on GrabFood`}><span className="grabfood-label">{language==='vi'?'Đặt qua':'Order on'} <strong>GrabFood</strong></span><ArrowUpRight size={17} aria-hidden="true"/></a><button onClick={()=>setRevealed(false)}>{t.continue}</button></div></>}</DialogContent></Dialog>
+ {theme==='supply'?<section className="case-panel" aria-label={t.caseLabel}>
+ <div className={`reel-window ${moving?'is-spinning':''} `} ref={viewport}><div className="selector-line"/><div className="reel-track" ref={attachTrack}>{reel.filter(({id})=>id>=visibleStart&&id<visibleStart+12).map(({food,id})=><Card key={id} food={food} language={language} slot={id}/>)}</div><div className="reel-fade left"/><div className="reel-fade right"/></div></section>:<ThemeStage theme={theme} language={language} basePath={basePath} soundEnabled={sound} dialogOpen={revealed} eligible={eligible} disabled={!validTarget||!eligible.length} triggerId={stageTrigger} pickFood={pickFood} renderFoodArt={renderFoodArt} audio={audio.current} onSpinState={setSpinning} onActionHint={setStageAction} onComplete={handleStageComplete}/>}
+ <div className="category-bar" role="group" aria-label={language==='vi'?'Lọc theo nhóm món':'Filter by dish category'}>
+  <button type="button" className={`cat-pill ${categories.length===0?'is-active':''}`} aria-pressed={categories.length===0} disabled={spinning} onClick={()=>setCategories([])}>{t.allCategories}</button>
+  {FOOD_CATEGORIES.map(c=><button key={c.id} type="button" className={`cat-pill ${categories.includes(c.id)?'is-active':''}`} aria-pressed={categories.includes(c.id)} disabled={spinning} onClick={()=>toggleCategory(c.id)}>{c[language]}</button>)}
+ </div>
+ <div className="control-bar"><div className="filters"><div className="budget"><label id="budget-label">{t.spend}</label><Select value={budget} onValueChange={v=>setBudget(v??'50')} disabled={spinning}><SelectTrigger aria-labelledby="budget-label"><SelectValue>{budget==='custom'?t.custom:budget==='unlimited'?t.unlimited:priceLabel(budget,language)}</SelectValue></SelectTrigger><SelectContent>{['35','50','75','100','150'].map(v=><SelectItem key={v} value={v}>{priceLabel(v,language)}</SelectItem>)}<SelectItem value="unlimited">{t.unlimited}</SelectItem><SelectItem value="custom">{t.custom}</SelectItem></SelectContent></Select>{budget==='custom'&&<div className="custom-spend"><input aria-label={t.customSpend} aria-invalid={!validTarget} type="number" inputMode="numeric" min="30" max="180" step="1" value={custom} disabled={spinning} onChange={e=>setCustom(e.target.value)}/><span>{t.thousandPerMeal}</span></div>}{!validTarget&&<small className="spend-note" role="alert">{t.spendError}</small>}{validTarget&&eligible.length>0&&(isUnlimited||veg||categories.length>0||Math.abs(filteredMean-target)>.5)&&<small className="spend-note">{t.vegetarianPool} {priceLabel(Math.round(filteredMean),language,true)} / {language==='vi'?'bữa':'meal'}</small>}</div><label className="veg"><Switch checked={veg} onCheckedChange={setVeg} disabled={spinning} aria-label={t.vegetarianOnly}/><span><Leaf size={15}/> {t.vegetarian}</span></label></div><div className="open-wrap"><button className="open-button" disabled={stageAction?stageAction.disabled:(spinning||!validTarget||!eligible.length)} onClick={open}>{spinning?<AudioLines size={22}/>:<Sparkles size={21}/>} {stageAction?stageAction.label:spinning?activeTheme.opening[language]:result?activeTheme.again[language]:activeTheme.open[language]} <span>↗</span></button></div></div>
+ <Dialog open={revealed} onOpenChange={setRevealed}><DialogContent className="winner-dialog" showCloseButton={true}>{result&&<div className="winner-card" style={{'--rarity':colors[result.rarity]} as React.CSSProperties}><span className="winner-badge">{oracleNote?oracleNote.title:t.tiers[result.rarity]}</span><DialogTitle className="winner-title">{foodName(result,language)}</DialogTitle><DialogDescription className="winner-description">{foodSubtitle(result,language)} · <strong>{priceLabel(result.price,language,true)}</strong> {t.perPerson}</DialogDescription>{oracleNote&&<p className="winner-charm">{oracleNote[language]}</p>}{!oracleNote&&result.quip&&language==='vi'&&<p className="winner-quip">“{result.quip}”</p>}<div className="winner-art"><FoodImage food={result} language={language}/></div><div className="winner-actions"><a className="find-button" href={`https://www.google.com/maps/search/${encodeURIComponent(result.name+' '+t.nearby)}`} target="_blank" rel="noreferrer">{t.find} <ArrowUpRight size={16}/></a><a className="grabfood-button" href={`https://food.grab.com/vn/vi/restaurants?${new URLSearchParams({search:result.name,'support-deeplink':'true',searchParameter:result.name})}`} target="_blank" rel="noreferrer" aria-label={language==='vi'?`Đặt ${result.name} qua GrabFood`:`Find ${foodName(result,language)} on GrabFood`}><span className="grabfood-label"><strong>GrabFood</strong></span><ArrowUpRight size={16} aria-hidden="true"/></a><a className="shopeefood-button" href={`https://shopeefood.vn/search?q=${encodeURIComponent(result.name)}`} target="_blank" rel="noreferrer" aria-label={language==='vi'?`Tìm ${result.name} trên ShopeeFood`:`Find ${foodName(result,language)} on ShopeeFood`}><span><strong>ShopeeFood</strong></span><ArrowUpRight size={16} aria-hidden="true"/></a></div><button type="button" className="winner-continue" onClick={()=>setRevealed(false)}>{t.continue}</button></div>}</DialogContent></Dialog>
 
- <section className="inventory"><div className="section-heading"><div><span className="eyebrow">{t.whatsInside}</span><div className="inventory-title-row"><h2>{t.items} <span>{eligible.length.toString().padStart(2,'0')}</span></h2><PreferencesPanel preferences={preferences} language={language} disabled={spinning} variant="inventory"/></div></div><div className="rarity-legend">{t.tiers.map((tier,i)=><span key={tier}><i style={{background:colors[i]}}/>{tier}</span>)}</div></div><div className="inventory-grid">{inventoryCards}</div></section>
+ <section className="inventory"><div className="section-heading"><div><span className="eyebrow">{t.whatsInside}</span><div className="inventory-title-row"><h2>{activeTheme.catalog[language]} <span>{filteredInventory.length.toString().padStart(2,'0')}</span></h2><PreferencesPanel preferences={preferences} language={language} disabled={spinning} variant="inventory"/></div></div><div className="inventory-tools"><label className="inventory-search"><Search size={15} aria-hidden="true"/><input type="search" value={inventoryQuery} onChange={e=>setInventoryQuery(e.target.value)} placeholder={t.searchCatalog} aria-label={t.searchCatalog}/></label></div></div><div className="inventory-grid">{inventoryCards}</div></section>
 
  </>
  <footer className="site-footer">

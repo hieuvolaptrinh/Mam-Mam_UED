@@ -1,4 +1,13 @@
-const names = ['csgo_ui_crate_open', 'csgo_ui_crate_item_scroll', 'item_reveal3_rare', 'item_reveal4_mythical', 'item_reveal5_legendary', 'item_reveal6_ancient'] as const;
+const names = ['csgo_ui_crate_open', 'csgo_ui_crate_item_scroll', 'item_reveal3_rare', 'item_reveal4_mythical', 'item_reveal5_legendary', 'item_reveal6_ancient', 'item_reveal_orange'] as const;
+const APPROVED_WAV: Record<CaseSound, string> = {
+  csgo_ui_crate_open: 'opening',
+  csgo_ui_crate_item_scroll: 'tick',
+  item_reveal3_rare: 'reveal',
+  item_reveal4_mythical: 'reveal-mythical',
+  item_reveal5_legendary: 'reveal-legendary',
+  item_reveal6_ancient: 'reveal-ancient',
+  item_reveal_orange: 'reveal-orange',
+};
 export type CaseSound = typeof names[number];
 
 /** One gesture-unlocked context; ticks reuse decoded buffers, never media players. */
@@ -31,7 +40,10 @@ export class CaseAudio {
  private fetchSound(name: CaseSound) {
   let request = this.requests.get(name);
   if (!request) {
-   request = fetch(`${this.base}/sounds/${name}.mp3`).then(r => { if (!r.ok) throw new Error(`SFX ${r.status}`); return r.arrayBuffer(); });
+   const primary = `${this.base}/sounds/approved-case-v3/${APPROVED_WAV[name]}.wav`;
+   const fallback = `${this.base}/sounds/${name === 'item_reveal_orange' ? 'item_reveal6_ancient' : name}.mp3`;
+   request = fetch(primary)
+    .then(r => (r.ok ? r.arrayBuffer() : fetch(fallback).then(fb => { if (!fb.ok) throw new Error(`SFX ${fb.status}`); return fb.arrayBuffer(); })));
    this.requests.set(name, request);
    void request.catch(() => this.requests.delete(name));
   }
@@ -87,6 +99,28 @@ export class CaseAudio {
   this.sources.add(source);
   source.onended = () => { source.disconnect(); this.sources.delete(source); };
   source.start();
+ }
+ playDispatchCue(cue: 'scan' | 'latch' | 'open') {
+  if (this.disposed || this.muted || document.hidden || !this.context || !this.gain || this.context.state !== 'running') return;
+  const freqs = cue === 'scan' ? [440, 660] : cue === 'latch' ? [110] : [330, 440, 660];
+  freqs.forEach((freq, idx) => {
+   const ctx = this.context!;
+   const osc = ctx.createOscillator();
+   const env = ctx.createGain();
+   const t = ctx.currentTime + idx * 0.075;
+   const dur = cue === 'latch' ? 0.18 : 0.24;
+   osc.type = cue === 'latch' ? 'triangle' : 'sine';
+   osc.frequency.setValueAtTime(freq, t);
+   osc.frequency.exponentialRampToValueAtTime(freq * (cue === 'latch' ? 0.5 : 1.04), t + dur);
+   env.gain.setValueAtTime(0, t);
+   env.gain.linearRampToValueAtTime(0.28, t + 0.012);
+   env.gain.exponentialRampToValueAtTime(0.001, t + dur);
+   osc.connect(env);
+   env.connect(this.gain!);
+   osc.onended = () => { osc.disconnect(); env.disconnect(); };
+   osc.start(t);
+   osc.stop(t + dur + 0.02);
+  });
  }
  setMuted(muted: boolean) {
   this.muted = muted;
