@@ -10,7 +10,7 @@ import { personalFoods, personalSelector } from '@/lib/personal-pool';
 import { CaseAudio } from '@/lib/case-audio';
 import { flushSync } from 'react-dom';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, AudioLines, Volume2, VolumeX, Sparkles, Utensils, Leaf } from 'lucide-react';
+import { ArrowUpRight, AudioLines, Volume2, VolumeX, Sparkles, Utensils, Leaf, Mail, Phone, Users } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
@@ -19,6 +19,16 @@ const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
 
 
 const colors=['#4b69ff','#8847ff','#d32ce6','#eb4b4b','#e4ae39'];
+const teamMembers: ReadonlyArray<{ name: string; className?: string }> = [
+  { name: 'Hoàng Hoa Vinh' },
+  { name: 'Nguyễn Bảo Hoàng', className: '23SNV2' },
+  { name: 'Lê Trần Bảo Ngọc', className: '23SNV2' },
+  { name: 'Nguyễn Thị Mỹ Hoa', className: '23SNV1' },
+  { name: 'Lê Thị Phương Anh', className: '23SNV2' },
+  { name: 'Nguyễn Anh Thịnh', className: '23SNV2' },
+  { name: 'Nguyễn Thị Hà Vi', className: '23SNV2' },
+  { name: 'Nguyễn Thị Thùy Vinh', className: '23SNV2' },
+];
 function FoodImage({food,language}:{food:Food;language:Language}){
  if(food.customId)return <div className="food-image custom-food-art" role="img" aria-label={food.name}><Utensils size={64}/></div>;
  const common=food.image>=120,lunch=food.image>=72&&!common,expanded=food.image>=36;
@@ -47,8 +57,8 @@ export default function Home(){
  const [budget,setBudget]=useState('50'),[custom,setCustom]=useState('50'),[veg,setVeg]=useState(false),[sound,setSound]=useState(true),[spinning,setSpinning]=useState(false),[result,setResult]=useState<Food|null>(null),[revealed,setRevealed]=useState(false);
  const [reel,setReel]=useState(()=>foods.slice(0,12).map((food,id)=>({food,id}))),[moving,setMoving]=useState(false);
  const busy=useRef(false),viewport=useRef<HTMLDivElement>(null);
- useEffect(()=>{let selected:Language='vi';try{const saved=readCookie<string>('language');selected=saved==='en'||saved==='vi'?saved:'vi'}catch{}setLanguage(selected);document.documentElement.lang=selected;document.title=selected==='en'?'What should I eat for lunch?':'Trưa nay ăn gì?'},[]);
- const changeLanguage=(next:Language)=>{setLanguage(next);document.documentElement.lang=next;document.title=next==='en'?'What should I eat for lunch?':'Trưa nay ăn gì?';try{writeCookie('language',next)}catch{}};
+ useEffect(()=>{let selected:Language='vi';try{const saved=readCookie<string>('language');selected=saved==='en'||saved==='vi'?saved:'vi'}catch{}setLanguage(selected);document.documentElement.lang=selected;document.title=selected==='en'?'What should I eat for lunch? · Măm Măm UED':'Trưa nay ăn gì? · Măm Măm UED'},[]);
+ const changeLanguage=(next:Language)=>{setLanguage(next);document.documentElement.lang=next;document.title=next==='en'?'What should I eat for lunch? · Măm Măm UED':'Trưa nay ăn gì? · Măm Măm UED';try{writeCookie('language',next)}catch{}};
 
  const [preferencesReady,setPreferencesReady]=useState(false);
  const [cookieError,setCookieError]=useState('');
@@ -132,10 +142,10 @@ export default function Home(){
  return <div className="site-shell">
  <header><a href={`${basePath}/`} className="brand">
   <picture>
-   <source media="(max-width: 900px)" srcSet={`${basePath}/brand/icon-cs-v2.webp`}/>
-   <img className="brand-logo" src={`${basePath}/brand/logo-cs-v2.webp`} width={180} height={60} alt="Trưa Nay Ăn Gì" fetchPriority="high"/>
+   <source media="(max-width: 900px)" srcSet={`${basePath}/brand/icon.png`}/>
+   <img className="brand-logo" src={`${basePath}/brand/logo.png`} width={178} height={60} alt="Măm Măm UED" fetchPriority="high"/>
   </picture>
- </a><div className="header-actions"><PreferencesPanel preferences={preferences} language={language} disabled={spinning}/><button className="language-button" onClick={()=>changeLanguage(language==='vi'?'en':'vi')} aria-label={t.language}>{language==='vi'?'EN':'VI'}</button><button className="sound-button" onClick={()=>{audio.current?.setMuted(sound);setSound(!sound)}} aria-label={sound?t.turnSoundOff:t.turnSoundOn}>{sound?<Volume2 size={18}/>:<VolumeX size={18}/>}<span>{sound?t.soundOn:t.soundOff}</span></button><a className="social-button facebook-button" href="https://www.facebook.com/share/g/19S49GH46A/" target="_blank" rel="noreferrer" aria-label={language==='vi'?'Tham gia nhóm Facebook Trưa Nay Ăn Gì':'Join the Trưa Nay Ăn Gì Facebook group'}><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M14.2 21v-8h2.7l.4-3.1h-3.1v-2c0-.9.3-1.5 1.6-1.5h1.7V3.6c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.1H8V13h2.8v8h3.4Z"/></svg><span>Facebook</span></a><a className="github-button" href="https://github.com/truanayangi-com/truanayangi" target="_blank" rel="noreferrer" aria-label={t.github}><svg className="github-mark" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2C6.48 2 2 6.58 2 12.23c0 4.52 2.87 8.35 6.84 9.71.5.1.68-.22.68-.49v-1.91c-2.78.62-3.37-1.21-3.37-1.21-.45-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.62.07-.62 1 .08 1.53 1.06 1.53 1.06.9 1.57 2.35 1.12 2.92.86.09-.66.35-1.12.64-1.37-2.22-.26-4.56-1.14-4.56-5.06 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05A9.3 9.3 0 0 1 12 6.96a9.3 9.3 0 0 1 2.5.35c1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.93-2.34 4.79-4.57 5.05.36.32.68.94.68 1.89v2.8c0 .27.18.59.69.49A10.25 10.25 0 0 0 22 12.23C22 6.58 17.52 2 12 2Z"/></svg><span className="github-label">GitHub</span></a></div></header>
+ </a><div className="header-actions"><PreferencesPanel preferences={preferences} language={language} disabled={spinning}/><button className="language-button" onClick={()=>changeLanguage(language==='vi'?'en':'vi')} aria-label={t.language}>{language==='vi'?'EN':'VI'}</button><button className="sound-button" onClick={()=>{audio.current?.setMuted(sound);setSound(!sound)}} aria-label={sound?t.turnSoundOff:t.turnSoundOn}>{sound?<Volume2 size={18}/>:<VolumeX size={18}/>}<span>{sound?t.soundOn:t.soundOff}</span></button></div></header>
  <main><>{cookieError&&<p role="status" className="preferences-message">{cookieError}</p>}<div className="intro"><h1>{t.title}</h1></div>
  {!eligible.length&&<p className="preferences-message">{language==='vi'?'Pool không có món phù hợp. Tắt bộ lọc chay hoặc thêm món.':'No matching dishes. Turn off the vegetarian filter or add dishes.'}</p>}
  {counterEnabled&&<p className="local-counter" title={language==='vi'?'Lượt mở trên trình duyệt này, lưu bằng cookie':'Spins on this browser, stored in cookies'}>{language==='vi'?'Bạn đã mở':'You have opened'} <strong>{localSpins===null?'—':new Intl.NumberFormat(language==='vi'?'vi-VN':'en-US').format(localSpins)}</strong> {language==='vi'?'hòm trên trình duyệt này':'cases on this browser'}</p>}
@@ -147,6 +157,37 @@ export default function Home(){
 
  <section className="inventory"><div className="section-heading"><div><span className="eyebrow">{t.whatsInside}</span><div className="inventory-title-row"><h2>{t.items} <span>{eligible.length.toString().padStart(2,'0')}</span></h2><PreferencesPanel preferences={preferences} language={language} disabled={spinning} variant="inventory"/></div></div><div className="rarity-legend">{t.tiers.map((tier,i)=><span key={tier}><i style={{background:colors[i]}}/>{tier}</span>)}</div></div><div className="inventory-grid">{inventoryCards}</div></section>
 
- </><footer><span>Trưa Nay Ăn Gì · <a href={`${basePath}/privacy.html`}>{language==='vi'?'Quyền riêng tư':'Privacy'}</a> · <a href={`${basePath}/terms.html`}>{language==='vi'?'Điều khoản':'Terms'}</a></span><span>{t.footer} <a href="https://github.com/sourcesounds/csgo" target="_blank" rel="noreferrer">SourceSounds</a></span></footer>
+ </>
+ <footer className="site-footer">
+  <div className="footer-grid">
+   <div className="footer-brand-col">
+    <a href={`${basePath}/`} className="footer-brand-link" aria-label="Măm Măm UED">
+     <img src={`${basePath}/brand/logo.png`} width={154} height={52} alt="Măm Măm UED"/>
+    </a>
+    <p className="footer-tagline">{t.footerTagline}</p>
+   </div>
+   <div className="footer-team-col">
+    <h3 className="footer-heading"><Users size={14} aria-hidden="true"/>{t.team}</h3>
+    <ul className="footer-members">
+     {teamMembers.map(member=><li key={member.name}><span>{member.name}</span>{member.className&&<span className="member-class">{member.className}</span>}</li>)}
+    </ul>
+   </div>
+   <div className="footer-contact-col">
+    <h3 className="footer-heading">{t.contact}</h3>
+    <div className="footer-contact-list">
+     <a href="mailto:maiianh1820@gmail.com"><Mail size={15} aria-hidden="true"/><span>maiianh1820@gmail.com</span></a>
+     <a href="tel:0942978813"><Phone size={15} aria-hidden="true"/><span>0942978813</span></a>
+    </div>
+   </div>
+  </div>
+  <div className="footer-bottom">
+   <span>© Măm Măm UED</span>
+   <nav className="footer-links" aria-label={language==='vi'?'Liên kết chân trang':'Footer links'}>
+    <a href={`${basePath}/privacy.html`}>{t.privacy}</a>
+    <span aria-hidden="true">·</span>
+    <a href={`${basePath}/terms.html`}>{t.terms}</a>
+   </nav>
+  </div>
+ </footer>
  </main></div>
 }
