@@ -22,7 +22,7 @@ const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
 
 const colors=['#4b69ff','#8847ff','#d32ce6','#eb4b4b','#e4ae39'];
 const teamMembers: ReadonlyArray<{ name: string; className?: string }> = [
-  { name: 'Hoàng Hoa Vinh' },
+  { name: 'Hoàng Hoa Vinh', className: '23CDDL' },
   { name: 'Nguyễn Bảo Hoàng', className: '23SNV2' },
   { name: 'Lê Trần Bảo Ngọc', className: '23SNV2' },
   { name: 'Nguyễn Thị Mỹ Hoa', className: '23SNV1' },
@@ -30,6 +30,7 @@ const teamMembers: ReadonlyArray<{ name: string; className?: string }> = [
   { name: 'Nguyễn Anh Thịnh', className: '23SNV2' },
   { name: 'Nguyễn Thị Hà Vi', className: '23SNV2' },
   { name: 'Nguyễn Thị Thùy Vinh', className: '23SNV2' },
+  { name: 'Đỗ Thị Mỹ Ly', className: '23SNV2' },
 ];
 function FoodImage({food,language}:{food:Food;language:Language}){
  if(food.customId)return <div className="food-image custom-food-art" role="img" aria-label={food.name}><Utensils size={64}/></div>;
